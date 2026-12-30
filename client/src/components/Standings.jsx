@@ -2,12 +2,12 @@ import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { Table, Group, Avatar, Text, Paper, Title, Select } from '@mantine/core'; // 👈 1. Thêm Select vào đây
 
-const Standings = ({ initialTournamentId = 1 }) => {
+const Standings = () => {
   const [standings, setStandings] = useState([]);
   
   // 👈 2. Thêm 2 State mới để quản lý danh sách giải đấu
   const [tournaments, setTournaments] = useState([]);
-  const [selectedTournament, setSelectedTournament] = useState(initialTournamentId.toString());
+  const [selectedTournament, setSelectedTournament] = useState(null);
 
   // Kéo danh sách Giải đấu (Chỉ chạy 1 lần khi vừa mở Component)
   useEffect(() => {
@@ -20,6 +20,7 @@ const Standings = ({ initialTournamentId = 1 }) => {
           label: t.name
         }));
         setTournaments(options);
+        setSelectedTournament(options[0]?.value ?? null); // Mặc định là giải đang đồng bộ
       } catch (error) {
         console.error('❌ Lỗi tải danh sách giải đấu:', error);
       }

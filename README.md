@@ -3,9 +3,9 @@
 Hệ thống theo dõi tỷ số và bảng xếp hạng bóng đá trực tuyến thời gian thực (Full-stack SPA).
 
 ## 🚀 Tính năng chính
-- **Real-time Live Updates:** Tự động đồng bộ tỷ số, phút thi đấu và trạng thái trận đấu (PENDING/LIVE/FINISHED) qua **Socket.io** không cần F5.
-- **Admin Dashboard (CRUD):** Quản lý trận đấu, kích hoạt trận LIVE, sửa kết quả, xóa trận đấu.
-- **Data Consistency Engine:** Tự động tính toán lại toàn bộ Bảng xếp hạng (Standings) dựa trên dữ liệu trận đấu thực tế.
+- **Real-time Live Updates:** Tự động đồng bộ tỷ số, phút thi đấu và trạng thái trận đấu (PENDING/LIVE/FINISHED) từ dữ liệu thật của football-data.org qua **Socket.io** không cần F5.
+- **Admin Dashboard (CRUD):** Quản lý trận đấu, kích hoạt trận LIVE, sửa kết quả, xóa trận đấu (chỉ với trận do admin tự tạo).
+- **Bảng xếp hạng:** Lấy bảng chính thức từ nguồn dữ liệu, cập nhật ngay khi có trận kết thúc.
 - **Bảo mật & Phân quyền:** Xác thực qua **JWT Token**, băm mật khẩu bằng **Bcrypt**, tích hợp **Google OAuth 2.0**.
 - **Tối ưu UI/UX:** Tìm kiếm câu lạc bộ thả xuống thông minh, phân trang tự động (Show more/less).
 
@@ -17,11 +17,36 @@ Hệ thống theo dõi tỷ số và bảng xếp hạng bóng đá trực tuy�
 ## ⚙️ Hướng dẫn cài đặt & Chạy cục bộ
 
 ### 1. Yêu cầu hệ thống
-- Node.js (v16 trở lên)
+- Node.js 20.19 trở lên
 - MySQL Server
+- Khóa API miễn phí của [football-data.org](https://www.football-data.org/client/register)
 
 ### 2. Cài đặt Backend
 ```bash
-cd backend
+npm install
+cp .env.example .env   # rồi điền mật khẩu MySQL và FOOTBALL_DATA_API_KEY
+npm run db:setup       # tạo database football_live và các bảng
+npm run dev
+```
+
+Muốn có tài khoản admin: đăng ký trên web, rồi chạy
+`UPDATE users SET role = 'admin' WHERE username = '...';` trong MySQL và đăng nhập lại.
+
+### 3. Cài đặt Frontend
+```bash
+cd client
 npm install
 npm run dev
+```
+
+## 🔄 Đồng bộ dữ liệu
+- Server gọi nguồn mỗi phút khi có trận đang đá hoặc sắp đá, và mỗi 10 phút khi không có trận.
+- Gói miễn phí của football-data.org cho 10 lượt gọi mỗi phút và **tỉ số có độ trễ**, không phải tức thời.
+- Đổi giải: sửa `COMPETITION_CODE` trong `.env` rồi khởi động lại server.
+- V.League không có trong gói miễn phí này. Muốn dùng, viết một nguồn mới có cùng ba hàm như `services/footballDataProvider.js`.
+
+## 🧪 Kiểm thử
+```bash
+npm test                                # kiểm tra phần xử lý dữ liệu
+TEST_DB_NAME=football_test npm test     # kiểm tra thêm phần ghi vào MySQL (database này bị xóa và tạo lại)
+```
