@@ -59,6 +59,16 @@ test('đồng bộ một trận từ lúc chưa đá đến khi kết thúc', { 
   const [standings] = await db.query('SELECT points FROM standings');
   assert.deepEqual(standings.map((s) => s.points), [3], 'đội không còn trong bảng bị bỏ đi');
 
+  // Ngày hôm sau: đội 10 thay cầu thủ, đội 20 không có đội hình trong dữ liệu trả về
+  clock += 25 * 60 * 60_000;
+  provider.fetchTeams = async () => ({ tournament: { externalId: 'fd:PL', name: 'Giải mẫu', logoUrl: null }, teams: [
+    { ...team(10), players: [{ ...team(10).players[0], externalId: 'fd:p11' }] },
+    { ...team(20), players: [] },
+  ] });
+  await service.runOnce();
+  const [squad] = await db.query('SELECT external_id FROM players ORDER BY external_id');
+  assert.deepEqual(squad.map((p) => p.external_id), ['fd:p11', 'fd:p20'], 'chỉ bỏ cầu thủ đã rời đội 10');
+
   // Giải thứ hai không được đụng tới dữ liệu của giải thứ nhất
   const other = createSyncService({ db, io: { emit() {} }, now: () => clock, provider: {
     fetchTeams: async () => ({ tournament: { externalId: 'fd:PD', name: 'Giải mẫu 2', logoUrl: null }, teams: [team(30)] }),
