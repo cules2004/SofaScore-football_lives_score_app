@@ -20,5 +20,7 @@ export const dbConfig = {
 export const footballDataConfig = {
   apiKey: process.env.FOOTBALL_DATA_API_KEY || '',
   baseUrl: process.env.FOOTBALL_DATA_BASE_URL || 'https://api.football-data.org/v4',
-  competition: process.env.COMPETITION_CODE || 'PL',
+  // Mặc định là 5 giải hàng đầu châu Âu
+  competitions: (process.env.COMPETITION_CODES || 'PL,PD,BL1,SA,FL1')
+    .split(',').map((code) => code.trim()).filter(Boolean),
 };
