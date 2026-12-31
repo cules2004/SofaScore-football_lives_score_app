@@ -61,6 +61,13 @@ export const createSyncService = ({ db, provider, io, now = () => Date.now() }) 
     await upsert(db, 'players', ['external_id', 'team_id', 'name', 'position', 'nationality', 'jersey_number'],
       teams.flatMap((t) => t.players.map((p) =>
         [p.externalId, ids.get(t.externalId), p.name, p.position, p.nationality, p.jerseyNumber])));
+
+    // Xoá cầu thủ không còn trong đội hình. Đội mà nguồn không trả đội hình thì giữ nguyên.
+    // Cầu thủ chuyển đội trong cùng giải đã đổi team_id ở bước trên. Chuyển sang giải khác thì được thêm lại khi giải đó đồng bộ.
+    for (const t of teams.filter((team) => team.players.length > 0)) {
+      await db.query('DELETE FROM players WHERE team_id = ? AND external_id IS NOT NULL AND external_id NOT IN (?)',
+        [ids.get(t.externalId), t.players.map((p) => p.externalId)]);
+    }
     teamsSyncedAt = now();
   };
 
