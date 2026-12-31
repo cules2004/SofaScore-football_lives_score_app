@@ -24,8 +24,10 @@ def check_names(matches, history):
         print(f"Chưa từng thấy {', '.join(unknown)}, coi như đội mới lên hạng.", file=sys.stderr)
 
 
-def predict_season(rows, history):
-    """rows: mọi trận của mùa đang đá, cả đã đá lẫn chưa đá. history: các trận cũ trong matches.csv."""
+def prepare(rows, history):
+    """rows: mọi trận của mùa đang đá, cả đã đá lẫn chưa đá. history: các trận cũ trong matches.csv.
+
+    Trả về (các trận của những mùa trước, {trận mùa này: id})."""
     ids = {}
     for r in rows:
         home, away = normalize("NFC", r["home"]), normalize("NFC", r["away"])
@@ -37,8 +39,11 @@ def predict_season(rows, history):
     first_season = {}
     for m in ids:
         first_season[m.league] = min(m.season, first_season.get(m.league, m.season))
-    past = [m for m in history if m.season < first_season.get(m.league, 0)]
+    return [m for m in history if m.season < first_season.get(m.league, 0)], ids
 
+
+def predict_season(rows, history):
+    past, ids = prepare(rows, history)
     return [
         {
             "id": ids[m],

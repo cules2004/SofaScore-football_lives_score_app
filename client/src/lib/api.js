@@ -18,8 +18,8 @@ export const api = async (path, body) => {
   return data;
 };
 
-// Lấy dữ liệu theo đường dẫn. path = null nghĩa là chưa cần gọi.
-export const useApi = (path) => {
+// Lấy dữ liệu theo đường dẫn. path = null nghĩa là chưa cần gọi. version đổi thì gọi lại, trong lúc chờ vẫn giữ dữ liệu cũ.
+export const useApi = (path, version = 0) => {
   const [state, setState] = useState({ path: null });
 
   useEffect(() => {
@@ -30,7 +30,7 @@ export const useApi = (path) => {
       (error) => active && setState({ path, error }),
     );
     return () => { active = false; };
-  }, [path]);
+  }, [path, version]);
 
   return state.path === path ? state : { path };
 };

@@ -48,11 +48,11 @@ export const ProbBar = ({ probs, digits, large }) => (
   </span>
 );
 
-export const Bar = ({ label, percent }) => (
+export const Bar = ({ label, percent, digits = 1 }) => (
   <div className="bar">
     <span>{label}</span>
     <span className="track"><span style={{ width: `${percent}%` }} /></span>
-    <span className="num">{percent.toLocaleString('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%</span>
+    <span className="num">{percent.toLocaleString('vi-VN', { minimumFractionDigits: digits, maximumFractionDigits: digits })}%</span>
   </div>
 );
 

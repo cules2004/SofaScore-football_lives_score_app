@@ -16,13 +16,13 @@ const readUser = () => {
 
 // Danh sách trận dùng chung cho mọi trang, tự cập nhật khi server báo có thay đổi
 function MatchesProvider({ children }) {
-  const [state, setState] = useState({ matches: [], loading: true, error: null });
+  const [state, setState] = useState({ matches: [], loading: true, error: null, simulationVersion: 0 });
   const [predictions, setPredictions] = useState({ byMatch: new Map(), loading: true, error: null });
 
   useEffect(() => {
     let active = true;
     const load = () => api('/matches').then(
-      (matches) => active && setState({ matches, loading: false, error: null }),
+      (matches) => active && setState((s) => ({ ...s, matches, loading: false, error: null })),
       (error) => active && setState((s) => ({ ...s, loading: false, error })),
     );
     const loadPredictions = () => api('/predictions').then(
@@ -36,7 +36,9 @@ function MatchesProvider({ children }) {
     socket.on('update_matches', (updates) =>
       setState((s) => ({ ...s, matches: mergeMatches(s.matches, updates) })));
     socket.on('update_predictions', loadPredictions);
-    socket.io.on('reconnect', () => { load(); loadPredictions(); }); // Mất mạng thì có thể đã lỡ vài cập nhật
+    const reloadSimulations = () => setState((s) => ({ ...s, simulationVersion: s.simulationVersion + 1 }));
+    socket.on('update_simulations', reloadSimulations);
+    socket.io.on('reconnect', () => { load(); loadPredictions(); reloadSimulations(); }); // Mất mạng thì có thể đã lỡ vài cập nhật
     return () => {
       active = false;
       socket.disconnect();

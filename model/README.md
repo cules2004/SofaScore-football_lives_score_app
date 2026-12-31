@@ -42,6 +42,49 @@ Chấm một lần trên 2.001 trận mà mô hình không được dùng để 
 
 Mô hình luôn dự đoán hết các trận trong ngày rồi mới được biết tỉ số của ngày đó. `tests/test_walk.py` kiểm tra điều này.
 
+## Mô phỏng mùa giải
+
+Từ dự đoán từng trận suy ra khả năng vô địch, vào top 4 và xuống hạng (`simulate.py`):
+
+1. Bắt đầu từ bảng điểm hiện tại, kể cả điểm bị trừ và trận bị xử thắng thua.
+2. Với mỗi trận còn lại, quay số ra một tỉ số, theo đúng xác suất mà mô hình cho từng tỉ số của trận đó.
+3. Cộng điểm rồi xếp hạng theo luật của giải.
+4. Làm lại 10.000 lần. Đội vô địch 3.000 lần thì khả năng vô địch là 30%.
+
+Vì sao không tính thẳng bằng công thức? Giải 20 đội đá được nửa mùa còn khoảng 190 trận, riêng thắng, hòa, thua đã có 3^190 cách kết thúc, không thể liệt kê hết. Chơi thử nhiều lần rồi đếm (phương pháp Monte Carlo) cho kết quả gần đúng. Với 10.000 lần, con số 50% có sai số do quay số khoảng 1 điểm phần trăm.
+
+### Có đáng tin không?
+
+`backtest_season.py` quay lại các mùa đã xong, mô phỏng từ lúc đá được 25%, 50% và 75% số vòng, rồi so với bảng xếp hạng cuối mùa. Điểm Brier: trung bình của (xác suất đã báo − chuyện xảy ra)², thấp hơn là tốt hơn.
+
+| Cách mô phỏng | Chọn cách làm: 34 mùa giải, 2016/17 đến 2022/23 | Kiểm tra lại: 15 mùa giải, 2023/24 đến 2025/26 |
+|---|---|---|
+| Coi mọi đội mạnh như nhau, chỉ biết bảng điểm | 0,0475 | 0,0448 |
+| Chỉ số đổi sau từng trận chơi thử | 0,0375 | 0,0378 |
+| **Chỉ số giữ nguyên (đang dùng)** | **0,0371** | **0,0377** |
+
+- Hai cách dùng chỉ số của mô hình gần như ngang nhau. Chọn cách giữ nguyên vì điểm tốt hơn chút ít ở nhóm mùa để chọn, và dễ giải thích hơn.
+- Phần lớn lợi ích nằm ở đầu mùa, khi bảng điểm chưa nói được nhiều. Ở 15 mùa kiểm tra, đội được xếp đầu vô địch thật 11, 12 và 13 lần (sau 25%, 50%, 75% số vòng). Chỉ nhìn bảng điểm thì được 9, 12 và 13 lần.
+- Các con số báo ra khá sát thực tế ở 15 mùa kiểm tra: nhóm báo khoảng 19% xảy ra 17%, nhóm khoảng 60% xảy ra 59%, nhóm khoảng 81% xảy ra 84%. Mỗi nhóm chỉ có 78 đến 180 lần, và các lần trong cùng một mùa liên quan tới nhau, nên chỉ xem là gần đúng.
+
+Giới hạn: hai nhóm mùa không hoàn toàn mới, vì mùa 2016/17 đến 2022/23 từng dùng để chỉnh mô hình dự đoán trận, và 2023/24, 2024/25 từng dùng để chọn mô hình. Bảng xếp hạng cuối mùa được tính lại từ tỉ số và luật hiện nay, không có điểm bị trừ, và luôn lấy ba đội cuối cho giải 20 đội. Ligue 1 2019/20 bị bỏ vì dừng giữa chừng.
+
+### Luật xếp hạng (`table.py`, tra ngày 31/12/2026)
+
+| Giải | Bằng điểm thì so lần lượt | Xuống hạng | Nguồn |
+|---|---|---|---|
+| Premier League | hiệu số, bàn thắng, điểm đối đầu, bàn sân khách đối đầu | 3 đội cuối | [Premier League](https://www.premierleague.com/en/the-run-in/relegation-battle) |
+| La Liga | điểm đối đầu, hiệu số đối đầu, hiệu số, bàn thắng | 3 đội cuối | [RFEF, mùa 2026/27](https://rfef.es/sites/default/files/2026-06/1._CNL_Primera_y_Segunda_Division.pdf) |
+| Bundesliga | hiệu số, bàn thắng, tổng tỉ số đối đầu, bàn sân khách đối đầu | 2 đội cuối, hạng 16 đá play-off | [Kicker](https://www.kicker.de/was-passiert-wenn-zwei-bundesligisten-punkt-und-torgleich-sind-1216497/artikel), [Bundesliga](https://www.bundesliga.com/en/faq/what-are-the-rules-and-regulations-of-soccer/how-does-promotion-and-relegation-function-in-the-bundesliga-10645) |
+| Serie A | điểm đối đầu, hiệu số đối đầu, hiệu số, bàn thắng | 3 đội cuối | [FIGC, mùa 2026/27](https://files.figc.it/version/c:ZmUzYzk0MzUtMzU0Zi00:YTk3YzZiZGEtYmExYi00/244%20-%20Deroga%20art.%2051%20NOIF%20-%20Determinazione%20classifica%20Campionato%20Serie%20A%20ss%202026%20-%202027.pdf) |
+| Ligue 1 | hiệu số, điểm đối đầu, hiệu số đối đầu, bàn thắng | 2 đội cuối, hạng 16 đá play-off | [Ligue 1, bản mùa 2025/26](https://ligue1.com/fr/articles/l1_article_2830-), chưa tìm thấy bản 2026/27 |
+
+Đơn giản hóa so với luật thật:
+- So hết các tiêu chí trên mà vẫn bằng thì bốc thăm. Luật thật còn xét thẻ phạt, số trận thắng hoặc đá thêm một trận.
+- Serie A có trận đá thêm khi hai đội bằng điểm ở ngôi đầu hoặc ở ranh giới xuống hạng. Trận đó được coi là 50/50.
+- Đội đá play-off trụ hạng được để ở cột riêng, không đoán thắng thua, vì mô hình không có dữ liệu giải hạng hai.
+- "Top 4" là bốn hạng đầu, không phải suất dự cúp châu Âu.
+
 ## Chạy
 
 Chạy ở thư mục gốc của repo, cần Python 3.9 trở lên.
@@ -50,6 +93,7 @@ Chạy ở thư mục gốc của repo, cần Python 3.9 trở lên.
 npm run predict                                    # dự đoán các trận trong 7 ngày tới, lấy từ database đã đồng bộ
 python -m unittest discover -s model/tests -t .    # kiểm thử
 python -m model.tune                               # chọn lại các con số của mô hình, khoảng 1 phút
+python -m model.backtest_season                    # kiểm tra mô phỏng mùa giải trên các mùa đã xong, khoảng 1 phút
 python -m model.published                          # so với một nghiên cứu đã công bố trên cùng 5 giải
 python -m model.build_data                         # tải lại dữ liệu các mùa cũ
 
@@ -71,6 +115,9 @@ python -m model.evaluate                           # chấm bài thi
 | `evaluate.py` | Chấm bài thi |
 | `published.py` | So với một nghiên cứu đã công bố trên cùng 5 giải |
 | `predict.py` | Dự đoán mùa đang đá, được `services/predictionService.js` gọi |
+| `simulate.py` | Mô phỏng phần còn lại của mùa, được `services/simulationService.js` gọi |
+| `table.py` | Luật xếp hạng và số suất xuống hạng của từng giải |
+| `backtest_season.py` | Kiểm tra mô phỏng trên các mùa đã xong |
 | `data.py`, `build_data.py` | Đọc và tải dữ liệu |
 | `results/` | Kết quả của các lệnh trên, `test_predictions.csv` có từng dự đoán của bài thi |
 

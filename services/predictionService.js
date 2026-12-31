@@ -1,10 +1,6 @@
 // Gọi mô hình Python (thư mục model) để dự đoán các trận của mùa đang đá, và lưu dự đoán trước giờ đá.
-import { execFile } from 'child_process';
 import { readFile } from 'fs/promises';
-import { fileURLToPath } from 'url';
-
-const ROOT = fileURLToPath(new URL('..', import.meta.url));
-const PYTHON = process.platform === 'win32' ? ['python', 'py'] : ['python3', 'python'];
+import { runPython } from './runPython.js';
 
 // Mã giải của football-data.org, và tên giải trong model/data/matches.csv
 const LEAGUES = { 'fd:2021': 'en', 'fd:2014': 'es', 'fd:2002': 'de', 'fd:2019': 'it', 'fd:2015': 'fr' };
@@ -28,40 +24,25 @@ export const isUpcoming = (row, now, days) =>
   ['SCHEDULED', 'TIMED'].includes(row.source_status) &&
   row.kickoff_at > now && row.kickoff_at - now < days * 24 * 3600 * 1000;
 
-const run = (command, input) => new Promise((resolve, reject) => {
-  const child = execFile(command, ['-m', 'model.predict'], { cwd: ROOT, maxBuffer: 50 * 1024 * 1024, timeout: 60_000 },
-    (error, stdout, stderr) => {
-      if (error) return reject(Object.assign(error, { stderr }));
-      if (stderr) console.warn(stderr.trim()); // vd có đội mô hình chưa từng thấy
-      resolve(JSON.parse(stdout));
-    });
-  child.stdin.on('error', () => {}); // Lỗi khởi động đã được báo ở trên
-  child.stdin.end(input);
-});
+export const runModel = (matches) => runPython('model.predict', matches);
 
-export const runModel = async (matches) => {
-  for (const command of PYTHON) {
-    try {
-      return await run(command, JSON.stringify(matches));
-    } catch (err) {
-      // 9009: Windows chưa cài Python, chỉ có lối tắt mở Microsoft Store
-      if (err.code !== 'ENOENT' && err.code !== 9009) throw new Error(err.stderr || err.message);
-    }
-  }
-  throw Object.assign(new Error('Không tìm thấy Python. Cài Python 3.9 trở lên từ python.org rồi thử lại.'), { code: 'NO_PYTHON' });
-};
-
-// Mọi trận của 5 giải trong database, mỗi trận kèm dự đoán tính từ kết quả của các ngày trước đó
-export const predictMatches = async (db) => {
+// Mọi trận của 5 giải trong database
+export const loadMatches = async (db) => {
   const [rows] = await db.query(`
     SELECT m.id, t.external_id AS league, t.name AS league_name, m.season, m.kickoff_at, m.source_status,
-           h.name AS home, a.name AS away, m.home_score, m.away_score
+           m.tournament_id, m.home_team_id, m.away_team_id, h.name AS home, a.name AS away, m.home_score, m.away_score
     FROM matches m
     JOIN tournaments t ON m.tournament_id = t.id
     JOIN teams h ON m.home_team_id = h.id
     JOIN teams a ON m.away_team_id = a.id
     WHERE t.external_id IN (?) AND m.external_id IS NOT NULL
     ORDER BY t.id, m.kickoff_at`, [Object.keys(LEAGUES)]);
+  return rows;
+};
+
+// Mỗi trận kèm dự đoán tính từ kết quả của các ngày trước đó
+export const predictMatches = async (db) => {
+  const rows = await loadMatches(db);
   if (rows.length === 0) return [];
   const byId = new Map((await runModel(rows.map(toModelMatch))).map((p) => [p.id, p]));
   return rows.map((row) => ({ ...row, prediction: byId.get(row.id) }));
