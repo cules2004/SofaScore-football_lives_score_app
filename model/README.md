@@ -26,6 +26,7 @@ Chấm một lần trên 2.001 trận mà mô hình không được dùng để 
 
 - Poisson hơn hẳn cách luôn đoán đội nhà. Chênh lệch giữa bốn mô hình còn lại trên 2.001 trận này nằm trong sai số.
 - Trên 16.180 trận của 9 mùa trước đó, Poisson đúng 53,3%, và hơn Elo một khoảng nhỏ nhưng vượt sai số.
+- Mô hình không đoán kém đi rõ rệt khi còn ít thông tin: 5 trận đầu mùa đúng 52,9%, từ trận thứ 6 đúng 53,3%. Trận có đội mới lên hạng đúng 54,5%.
 - Chấm theo cách của [một nghiên cứu năm 2026 trên cùng 5 giải](https://arxiv.org/abs/2612.16804), Poisson có điểm Brier trung bình 0,594, nghiên cứu đó có 0,595 (thấp hơn là tốt hơn, so sánh gần đúng, xem `published.py`).
 - Chọn Poisson từ trước khi chấm: CatBoost và bản kết hợp không hơn Poisson quá sai số trên mùa 2023/24 và 2024/25, còn Poisson thì giải thích và tính tay được.
 - Một bản chạy thử trước đó đã xem qua mùa 2025/26 một lần. Bằng chứng mạnh nhất sẽ là các dự đoán được lưu trước giờ đá ở mùa 2026/27.
@@ -78,3 +79,14 @@ python -m model.evaluate                           # chấm bài thi
 `data/matches.csv` có 25.717 trận đã đá từ mùa 2010/11, lấy từ [openfootball/football.json](https://github.com/openfootball/football.json) (tác giả cho dùng tự do). Bundesliga và Premier League có từ 2010/11, La Liga từ 2012/13, Serie A từ 2013/14, Ligue 1 từ 2014/15. Trận bị xử thắng thua ngoài sân, hủy hoặc hoãn đã được bỏ đi.
 
 Dữ liệu chỉ có tỉ số các trận trong giải. Mô hình không biết đội hình, chấn thương, thẻ phạt, chuyển nhượng hay lịch cúp châu Âu.
+
+## Nguồn tham khảo
+
+| Phần của mô hình | Nguồn |
+|---|---|
+| Chỉ số tấn công, phòng ngự và công thức Poisson | M. J. Maher (1982), [Modelling association football scores](https://doi.org/10.1111/j.1467-9574.1982.tb00782.x), Statistica Neerlandica 36(3), 109–118 |
+| Cập nhật chỉ số sau từng trận bằng một bước gradient descent | J. Lasek, M. Gagolewski (2021), [Interpretable sports team rating models based on the gradient descent algorithm](https://doi.org/10.1016/j.ijforecast.2020.11.008), International Journal of Forecasting 37(3), 1061–1071 |
+| Hiệu chỉnh các tỉ số thấp | R. Michels, M. Ötting, D. Karlis (2024), [Extending the Dixon and Coles model: an application to women's football data](https://doi.org/10.1093/jrsssc/qlae050), Journal of the Royal Statistical Society Series C ([bản đọc miễn phí](https://arxiv.org/abs/2307.02139)) |
+| Thước đo RPS | A. C. Constantinou, N. E. Fenton (2012), [Solving the problem of inadequate scoring rules for assessing probabilistic football forecast models](https://doi.org/10.1515/1559-0410.1418), Journal of Quantitative Analysis in Sports 8(1) |
+| CatBoost, mô hình đem ra so sánh | L. Prokhorenkova và cộng sự (2018), [CatBoost: unbiased boosting with categorical features](https://arxiv.org/abs/1706.09516), NeurIPS |
+| Kết quả đã công bố để so sánh | S. B. U. D. Tahir và cộng sự (2026), [Does recent match performance improve Bayesian football forecasts beyond Elo ratings?](https://arxiv.org/abs/2612.16804) |

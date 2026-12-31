@@ -7,6 +7,7 @@ Chạy:         python -m model.experiments   (khoảng 1 phút)
 """
 import json
 import sys
+from collections import Counter
 
 import numpy as np
 from catboost import CatBoostClassifier
@@ -95,6 +96,23 @@ def all_models(history, seasons):
     }
 
 
+def situations(history):
+    """Mỗi trận thuộc các nhóm nào, để xem mô hình có đoán kém đi khi còn ít thông tin về một đội không."""
+    teams, played, groups = {}, Counter(), {}
+    for m in history:
+        teams.setdefault((m.league, m.season), set()).update((m.home, m.away))
+    for m in sorted(history, key=lambda m: m.date):
+        pair = {m.home, m.away}
+        early = min(played[m.season, team] for team in pair) < 5
+        promoted = not pair <= teams.get((m.league, m.season - 1), pair)
+        groups[m] = ["5 trận đầu mùa" if early else "Từ trận thứ 6"]
+        groups[m].append("Có đội mới lên hạng" if promoted else "Không có đội mới lên hạng")
+        if early and promoted:
+            groups[m].append("Đội mới lên hạng, 5 trận đầu mùa")
+        played.update((m.season, team) for team in pair)
+    return groups
+
+
 def report(name, matches, probs, periods, reference=None):
     """Chấm điểm trên từng giai đoạn. Nếu có `reference` thì so với nó, chênh lệch RPS âm nghĩa là tốt hơn."""
     row = {"name": name}
@@ -156,6 +174,15 @@ def main():
         home_wins = sum(result == 0 for _, result in rows) / len(rows)
         results["seasons"].append({"season": season, **summarise(rows), "home_wins": home_wins})
         print(f"  {season}/{season % 100 + 1}: đúng {summarise(rows)['accuracy']:.1%}, luôn đoán đội nhà {home_wins:.1%}")
+
+    print("\n5. Poisson ở đầu mùa và với đội mới lên hạng")
+    groups, by_group = situations(history), {}
+    for m, p in zip(matches, models["Poisson"]):
+        for group in groups[m]:
+            by_group.setdefault(group, []).append((p, outcome(m.home_goals, m.away_goals)))
+    results["situations"] = [{"name": group, **summarise(rows)} for group, rows in by_group.items()]
+    for row in results["situations"]:
+        print(f"  {row['name']:35s} {row['matches']:6d} trận   RPS {row['rps']:.4f}   đúng {row['accuracy']:.1%}")
     write_results("experiments.json", results)
 
 

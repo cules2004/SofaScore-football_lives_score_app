@@ -6,7 +6,7 @@ from datetime import date
 from model.data import Match
 
 try:
-    from model.experiments import average, predict_by_season, report
+    from model.experiments import average, predict_by_season, report, situations
 except ModuleNotFoundError as error:
     if error.name not in ("numpy", "sklearn", "catboost"):
         raise
@@ -46,6 +46,14 @@ class ExperimentsTest(unittest.TestCase):
         self.assertAlmostEqual(win, 0.5)
         self.assertAlmostEqual(draw, 0.3)
         self.assertAlmostEqual(lose, 0.2)
+
+    def test_xep_tran_vao_nhom_dau_mua_va_doi_moi_len_hang(self):
+        old = [Match("en", 2020, date(2020, 8, 1), "A", "B", 1, 0)]
+        new = [Match("en", 2021, date(2021, 8, day), "A", "C", 1, 0) for day in range(1, 7)]  # C mới lên hạng
+        groups = situations(old + new)
+        self.assertEqual(groups[old[0]], ["5 trận đầu mùa", "Không có đội mới lên hạng"])  # không biết mùa trước
+        self.assertEqual(groups[new[4]], ["5 trận đầu mùa", "Có đội mới lên hạng", "Đội mới lên hạng, 5 trận đầu mùa"])
+        self.assertEqual(groups[new[5]], ["Từ trận thứ 6", "Có đội mới lên hạng"])
 
 
 if __name__ == "__main__":

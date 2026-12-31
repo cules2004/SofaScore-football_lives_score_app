@@ -6,6 +6,8 @@ Mỗi đội có hai chỉ số, 1 là mức trung bình của giải:
 
 Trước trận:  bàn dự kiến của đội nhà = trung bình bàn của chủ nhà × tấn công đội nhà × phòng ngự đội khách
 Sau trận:    ghi nhiều hơn dự kiến thì tấn công tăng, và phòng ngự đối thủ xấu đi, cùng một tỉ lệ
+
+Các bài báo làm cơ sở cho từng bước nằm ở phần "Nguồn tham khảo" trong README.md.
 """
 from dataclasses import dataclass
 from math import exp, factorial, prod
@@ -44,7 +46,7 @@ def predict_scores(home_goals, away_goals, draw_correction):
     home, away = poisson(home_goals), poisson(away_goals)
     scores = {(h, a): home[h] * away[a] for h in range(MAX_GOALS + 1) for a in range(MAX_GOALS + 1)}
 
-    # Hiệu chỉnh của Dixon và Coles (1997) cho bốn tỉ số thấp. Hệ số âm: tăng 0-0 và 1-1, giảm 1-0 và 0-1.
+    # Hiệu chỉnh Dixon-Coles cho bốn tỉ số thấp. Hệ số âm: tăng 0-0 và 1-1, giảm 1-0 và 0-1.
     scores[0, 0] *= 1 - home_goals * away_goals * draw_correction
     scores[1, 0] *= 1 + away_goals * draw_correction
     scores[0, 1] *= 1 + home_goals * draw_correction
