@@ -1,0 +1,5 @@
+# Chỉ cần cho experiments.py và evaluate.py. Mô hình chính chạy bằng Python thuần, không cần cài gì.
+# Kết quả trong thư mục results được tạo bằng Python 3.13, numpy 2.5.5, scikit-learn 1.10.0, catboost 1.2.10.
+numpy
+scikit-learn
+catboost>=1.2.8

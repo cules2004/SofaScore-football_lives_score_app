@@ -1,2 +1,5 @@
 # File chứa khóa API và mật khẩu, không bao giờ commit
 .env
+
+# Python
+__pycache__/
