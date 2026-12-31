@@ -8,7 +8,7 @@ Trước trận:  bàn dự kiến của đội nhà = trung bình bàn của ch
 Sau trận:    ghi nhiều hơn dự kiến thì tấn công tăng, và phòng ngự đối thủ xấu đi, cùng một tỉ lệ
 """
 from dataclasses import dataclass
-from math import exp, factorial
+from math import exp, factorial, prod
 
 
 @dataclass(frozen=True)
@@ -31,6 +31,7 @@ class Prediction:
     away_goals: float
     probs: tuple  # (đội nhà thắng, hòa, đội khách thắng)
     scores: dict  # {(bàn đội nhà, bàn đội khách): xác suất}
+    why: tuple = ()  # với mỗi đội: (trung bình của giải, sức tấn công, phòng ngự đối thủ)
 
 
 def poisson(mean):
@@ -73,14 +74,20 @@ class PoissonModel:
         self.defence = {t: self.defence.get(t, 1 + gap) for t in teams}
         self._normalise()
 
-    def expected_goals(self, home, away):
+    def factors(self, home, away):
+        """Ba số nhân với nhau ra số bàn dự kiến, của đội nhà và của đội khách."""
         return (
-            self.home_average * self.attack[home] * self.defence[away],
-            self.away_average * self.attack[away] * self.defence[home],
+            (self.home_average, self.attack[home], self.defence[away]),
+            (self.away_average, self.attack[away], self.defence[home]),
         )
 
+    def expected_goals(self, home, away):
+        return [prod(f) for f in self.factors(home, away)]
+
     def predict(self, home, away):
-        return predict_scores(*self.expected_goals(home, away), self.params.draw_correction)
+        prediction = predict_scores(*self.expected_goals(home, away), self.params.draw_correction)
+        prediction.why = self.factors(home, away)
+        return prediction
 
     def update(self, results):
         """results: các trận trong cùng một ngày, dạng (đội nhà, đội khách, bàn đội nhà, bàn đội khách)."""

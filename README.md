@@ -7,12 +7,14 @@ Hệ thống theo dõi tỷ số và bảng xếp hạng bóng đá trực tuy�
 - **Trang quản trị:** Xem số trận theo từng giải. API thêm, sửa, xóa trận vẫn có ở server nhưng chưa có màn hình.
 - **Bảng xếp hạng:** Lấy bảng chính thức từ nguồn dữ liệu, cập nhật ngay khi có trận kết thúc.
 - **Bảo mật & Phân quyền:** Xác thực qua **JWT Token**, băm mật khẩu bằng **Bcrypt**, tích hợp **Google OAuth 2.0**.
-- **Giao diện:** Khung bố cục đen trắng gồm trang trận đấu theo ngày, chi tiết trận, bảng xếp hạng (cả mùa, sân nhà, sân khách), chấm điểm mô hình, đội bóng, tài khoản, quản trị, trận mẫu. Phần dự đoán và mô phỏng mới là chỗ trống.
+- **Giao diện:** Khung bố cục đen trắng gồm trang trận đấu theo ngày, chi tiết trận, bảng xếp hạng (cả mùa, sân nhà, sân khách), chấm điểm mô hình, đội bóng, tài khoản, quản trị, trận mẫu. Phần dự đoán và mô phỏng trên web mới là chỗ trống.
+- **Mô hình dự đoán:** Phần trăm thắng, hòa, thua và tỉ số dễ xảy ra cho 5 giải, kèm cách tính. Xem [model/README.md](model/README.md).
 
 ## 🛠️ Công nghệ sử dụng
 - **Frontend:** React, React Router, Socket.io-client, CSS thuần.
 - **Backend:** Node.js, Express.js, Socket.io, JWT, Bcrypt.
 - **Database:** MySQL.
+- **Mô hình dự đoán:** Python.
 
 ## ⚙️ Hướng dẫn cài đặt & Chạy cục bộ
 
@@ -20,6 +22,7 @@ Hệ thống theo dõi tỷ số và bảng xếp hạng bóng đá trực tuy�
 - Node.js 20.19 trở lên
 - MySQL Server
 - Khóa API miễn phí của [football-data.org](https://www.football-data.org/client/register)
+- Python 3.9 trở lên, nếu muốn chạy mô hình dự đoán
 
 ### 2. Cài đặt Backend
 ```bash
@@ -47,8 +50,16 @@ npm run dev
 - Đổi giải: sửa `COMPETITION_CODES` trong `.env` rồi khởi động lại server.
 - V.League không có trong gói miễn phí này. Muốn dùng, viết một nguồn mới có cùng ba hàm như `services/footballDataProvider.js`.
 
+## 🔮 Dự đoán các trận sắp đá
+```bash
+npm run predict          # các trận trong 7 ngày tới
+npm run predict -- 14    # 14 ngày tới
+```
+Cần chạy server ít nhất một lần trước đó để có lịch và tỉ số mùa này trong database. Lệnh chỉ đọc database, không ghi gì.
+
 ## 🧪 Kiểm thử
 ```bash
 npm test                                # kiểm tra phần xử lý dữ liệu
 TEST_DB_NAME=football_test npm test     # kiểm tra thêm phần ghi vào MySQL (database này bị xóa và tạo lại)
+python -m unittest discover -s model/tests -t .   # kiểm tra mô hình dự đoán
 ```

@@ -1,6 +1,6 @@
 """Các thông tin có trước mỗi trận, để thử xem yếu tố nào giúp dự đoán tốt hơn.
 
-Mỗi yếu tố là hiệu "đội nhà trừ đội khách": số dương nghĩa là nghiêng về đội nhà.
+Yếu tố có một con số là hiệu "đội nhà trừ đội khách": số dương nghĩa là nghiêng về đội nhà.
 Muốn thử một yếu tố mới thì thêm một dòng vào Features.predict.
 """
 from collections import defaultdict

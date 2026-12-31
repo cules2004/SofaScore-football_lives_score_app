@@ -20,6 +20,7 @@ class PredictTest(unittest.TestCase):
         p = m.predict("A", "B")
         self.assertAlmostEqual(p.home_goals, 1.8)
         self.assertAlmostEqual(p.away_goals, 1.0)
+        self.assertEqual(p.why, ((1.5, 1.2, 1.0), (1.25, 1.0, 0.8)))  # ba số nhân với nhau, để giải thích dự đoán
         self.assertEqual([round(x, 2) for x in p.probs], [0.56, 0.23, 0.21])
         self.assertAlmostEqual(p.scores[(1, 1)], 0.109, places=3)
         self.assertAlmostEqual(p.scores[(2, 1)], 0.099, places=3)

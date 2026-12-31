@@ -1,6 +1,7 @@
 """Đi qua lịch sử đúng như ngoài đời: dự đoán trước, biết kết quả sau.
 
-Đây là chỗ duy nhất đưa kết quả trận đấu cho mô hình, nên cũng là chỗ duy nhất có thể gây lỗi "nhìn trước kết quả".
+Đây là chỗ duy nhất đưa kết quả trận đấu cho Poisson và Elo, nên cũng là chỗ duy nhất có thể gây lỗi "nhìn trước
+kết quả". tests/test_walk.py kiểm tra việc này bằng cách đổi kết quả tương lai rồi xem dự đoán quá khứ có đổi không.
 """
 from itertools import groupby
 
@@ -11,7 +12,7 @@ def walk_forward(matches, make_model):
     for league in sorted({m.league for m in matches}):
         own = sorted((m for m in matches if m.league == league), key=lambda m: m.date)
         model, season = make_model(), None
-        for day, group in groupby(own, key=lambda m: m.date):
+        for _, group in groupby(own, key=lambda m: m.date):
             today = list(group)
             if today[0].season != season:
                 season = today[0].season

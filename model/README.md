@@ -1,0 +1,77 @@
+# Mô hình dự đoán trận đấu
+
+Cho mỗi trận của 5 giải hàng đầu châu Âu, mô hình đưa ra phần trăm đội nhà thắng, hòa, đội khách thắng, số bàn dự kiến, các tỉ số dễ xảy ra nhất và cách tính ra những con số đó.
+
+## Cách hoạt động
+
+Mỗi đội có hai chỉ số so với mức trung bình của giải (bằng 1): sức tấn công và phòng ngự.
+
+1. **Trước trận:** số bàn dự kiến = trung bình của giải × sức tấn công × phòng ngự của đối thủ.
+2. **Ra phần trăm:** công thức Poisson đổi số bàn dự kiến thành xác suất của từng tỉ số, cộng lại thành thắng, hòa, thua.
+3. **Sau trận:** ghi nhiều hơn dự kiến thì sức tấn công tăng và phòng ngự của đối thủ xấu đi, khoảng 1,7% cho mỗi bàn chênh lệch.
+
+Đội mới lên hạng bắt đầu ở mức tấn công thấp hơn trung bình 20% và thủng lưới nhiều hơn 20%.
+
+## Kết quả
+
+Chấm một lần trên 2.001 trận mà mô hình không được dùng để học hay chỉnh: cả mùa 2025/26 và mùa 2026/27 đến ngày 20/9/2026.
+
+| Mô hình | Đoán đúng | RPS (thấp hơn là tốt hơn) |
+|---|---|---|
+| Luôn đoán đội nhà | 43,9% | 0,2296 |
+| Chỉ dùng điểm Elo | 51,5% | 0,2025 |
+| **Poisson (đang dùng)** | **51,9%** | **0,2021** |
+| CatBoost đủ mọi yếu tố | 51,7% | 0,2021 |
+| Trung bình Poisson và CatBoost | 52,0% | 0,2018 |
+
+- Poisson hơn hẳn cách luôn đoán đội nhà. Chênh lệch giữa bốn mô hình còn lại trên 2.001 trận này nằm trong sai số.
+- Trên 16.180 trận của 9 mùa trước đó, Poisson đúng 53,3%, và hơn Elo một khoảng nhỏ nhưng vượt sai số.
+- Chọn Poisson từ trước khi chấm: CatBoost và bản kết hợp không hơn Poisson quá sai số trên mùa 2023/24 và 2024/25, còn Poisson thì giải thích và tính tay được.
+- Một bản chạy thử trước đó đã xem qua mùa 2025/26 một lần. Bằng chứng mạnh nhất sẽ là các dự đoán được lưu trước giờ đá ở mùa 2026/27.
+
+## Chia dữ liệu
+
+| Mùa | Dùng để |
+|---|---|
+| 2010/11 đến 2015/16 | Khởi động, cho chỉ số các đội ổn định |
+| 2016/17 đến 2022/23 | Chọn các con số của mô hình |
+| 2023/24 và 2024/25 | So sánh và chọn mô hình |
+| 2025/26 và đầu 2026/27 | Bài thi, chỉ chấm sau khi đã chốt |
+
+Mô hình luôn dự đoán hết các trận trong ngày rồi mới được biết tỉ số của ngày đó. `tests/test_walk.py` kiểm tra điều này.
+
+## Chạy
+
+Chạy ở thư mục gốc của repo, cần Python 3.9 trở lên.
+
+```bash
+npm run predict                                    # dự đoán các trận trong 7 ngày tới, lấy từ database đã đồng bộ
+python -m unittest discover -s model/tests -t .    # kiểm thử
+python -m model.tune                               # chọn lại các con số của mô hình, khoảng 1 phút
+python -m model.build_data                         # tải lại dữ liệu các mùa cũ
+
+pip install -r model/requirements.txt              # chỉ hai lệnh dưới đây cần thư viện
+python -m model.experiments                        # thêm từng yếu tố, và so với CatBoost
+python -m model.evaluate                           # chấm bài thi
+```
+
+## Các file
+
+| File | Việc |
+|---|---|
+| `poisson.py` | Mô hình đang dùng |
+| `baselines.py` | Hai mốc so sánh: luôn đoán đội nhà, chỉ dùng Elo |
+| `walk.py` | Đi qua lịch sử theo ngày: dự đoán trước, biết kết quả sau |
+| `metrics.py` | Các thước đo: tỉ lệ đúng, RPS, Brier, độ tin cậy của xác suất |
+| `tune.py` | Chọn các con số của mô hình |
+| `features.py`, `experiments.py` | Thử thêm yếu tố và CatBoost |
+| `evaluate.py` | Chấm bài thi |
+| `predict.py` | Dự đoán mùa đang đá, được `services/predictionService.js` gọi |
+| `data.py`, `build_data.py` | Đọc và tải dữ liệu |
+| `results/` | Kết quả của các lệnh trên, `test_predictions.csv` có từng dự đoán của bài thi |
+
+## Dữ liệu
+
+`data/matches.csv` có 25.717 trận đã đá từ mùa 2010/11, lấy từ [openfootball/football.json](https://github.com/openfootball/football.json) (tác giả cho dùng tự do). Bundesliga và Premier League có từ 2010/11, La Liga từ 2012/13, Serie A từ 2013/14, Ligue 1 từ 2014/15. Trận bị xử thắng thua ngoài sân, hủy hoặc hoãn đã được bỏ đi.
+
+Dữ liệu chỉ có tỉ số các trận trong giải. Mô hình không biết đội hình, chấn thương, thẻ phạt, chuyển nhượng hay lịch cúp châu Âu.
