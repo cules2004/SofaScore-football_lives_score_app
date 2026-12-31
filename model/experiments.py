@@ -148,6 +148,14 @@ def main():
     print("\n3. Chọn mô hình, so với Poisson")
     matches, models = all_models(history, SEASONS)
     results["models"] = [report(name, matches, probs, PERIODS, models["Poisson"]) for name, probs in models.items()]
+
+    print("\n4. Poisson theo từng mùa")
+    results["seasons"] = []
+    for season in SEASONS:
+        rows = [(p, outcome(m.home_goals, m.away_goals)) for m, p in zip(matches, models["Poisson"]) if m.season == season]
+        home_wins = sum(result == 0 for _, result in rows) / len(rows)
+        results["seasons"].append({"season": season, **summarise(rows), "home_wins": home_wins})
+        print(f"  {season}/{season % 100 + 1}: đúng {summarise(rows)['accuracy']:.1%}, luôn đoán đội nhà {home_wins:.1%}")
     write_results("experiments.json", results)
 
 

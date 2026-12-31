@@ -26,6 +26,7 @@ Chấm một lần trên 2.001 trận mà mô hình không được dùng để 
 
 - Poisson hơn hẳn cách luôn đoán đội nhà. Chênh lệch giữa bốn mô hình còn lại trên 2.001 trận này nằm trong sai số.
 - Trên 16.180 trận của 9 mùa trước đó, Poisson đúng 53,3%, và hơn Elo một khoảng nhỏ nhưng vượt sai số.
+- Chấm theo cách của [một nghiên cứu năm 2026 trên cùng 5 giải](https://arxiv.org/abs/2612.16804), Poisson có điểm Brier trung bình 0,594, nghiên cứu đó có 0,595 (thấp hơn là tốt hơn, so sánh gần đúng, xem `published.py`).
 - Chọn Poisson từ trước khi chấm: CatBoost và bản kết hợp không hơn Poisson quá sai số trên mùa 2023/24 và 2024/25, còn Poisson thì giải thích và tính tay được.
 - Một bản chạy thử trước đó đã xem qua mùa 2025/26 một lần. Bằng chứng mạnh nhất sẽ là các dự đoán được lưu trước giờ đá ở mùa 2026/27.
 
@@ -48,6 +49,7 @@ Chạy ở thư mục gốc của repo, cần Python 3.9 trở lên.
 npm run predict                                    # dự đoán các trận trong 7 ngày tới, lấy từ database đã đồng bộ
 python -m unittest discover -s model/tests -t .    # kiểm thử
 python -m model.tune                               # chọn lại các con số của mô hình, khoảng 1 phút
+python -m model.published                          # so với một nghiên cứu đã công bố trên cùng 5 giải
 python -m model.build_data                         # tải lại dữ liệu các mùa cũ
 
 pip install -r model/requirements.txt              # chỉ hai lệnh dưới đây cần thư viện
@@ -66,6 +68,7 @@ python -m model.evaluate                           # chấm bài thi
 | `tune.py` | Chọn các con số của mô hình |
 | `features.py`, `experiments.py` | Thử thêm yếu tố và CatBoost |
 | `evaluate.py` | Chấm bài thi |
+| `published.py` | So với một nghiên cứu đã công bố trên cùng 5 giải |
 | `predict.py` | Dự đoán mùa đang đá, được `services/predictionService.js` gọi |
 | `data.py`, `build_data.py` | Đọc và tải dữ liệu |
 | `results/` | Kết quả của các lệnh trên, `test_predictions.csv` có từng dự đoán của bài thi |
