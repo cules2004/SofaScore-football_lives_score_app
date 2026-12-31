@@ -4,13 +4,13 @@ Hệ thống theo dõi tỷ số và bảng xếp hạng bóng đá trực tuy�
 
 ## 🚀 Tính năng chính
 - **Real-time Live Updates:** Tự động đồng bộ tỷ số, phút thi đấu và trạng thái trận đấu (PENDING/LIVE/FINISHED) từ dữ liệu thật của football-data.org qua **Socket.io** không cần F5.
-- **Admin Dashboard (CRUD):** Quản lý trận đấu, kích hoạt trận LIVE, sửa kết quả, xóa trận đấu (chỉ với trận do admin tự tạo).
+- **Trang quản trị:** Xem số trận theo từng giải. API thêm, sửa, xóa trận vẫn có ở server nhưng chưa có màn hình.
 - **Bảng xếp hạng:** Lấy bảng chính thức từ nguồn dữ liệu, cập nhật ngay khi có trận kết thúc.
 - **Bảo mật & Phân quyền:** Xác thực qua **JWT Token**, băm mật khẩu bằng **Bcrypt**, tích hợp **Google OAuth 2.0**.
-- **Tối ưu UI/UX:** Tìm kiếm câu lạc bộ thả xuống thông minh, phân trang tự động (Show more/less).
+- **Giao diện:** Khung bố cục đen trắng gồm trang trận đấu theo ngày, chi tiết trận, bảng xếp hạng (cả mùa, sân nhà, sân khách), chấm điểm mô hình, đội bóng, tài khoản, quản trị, trận mẫu. Phần dự đoán và mô phỏng mới là chỗ trống.
 
 ## 🛠️ Công nghệ sử dụng
-- **Frontend:** React, Mantine UI, Axios, React Router, Socket.io-client, Tabler Icons.
+- **Frontend:** React, React Router, Socket.io-client, CSS thuần.
 - **Backend:** Node.js, Express.js, Socket.io, JWT, Bcrypt.
 - **Database:** MySQL.
 
