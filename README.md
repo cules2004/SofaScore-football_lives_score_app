@@ -40,9 +40,11 @@ npm run dev
 ```
 
 ## 🔄 Đồng bộ dữ liệu
-- Server gọi nguồn mỗi phút khi có trận đang đá hoặc sắp đá, và mỗi 10 phút khi không có trận.
+- Mặc định lấy 5 giải: Premier League, La Liga, Bundesliga, Serie A và Ligue 1.
+- Mỗi giải được cập nhật mỗi phút khi có trận đang đá hoặc sắp đá, và mỗi 10 phút khi không có trận.
+- Lần đầu bật server mất khoảng 1 đến 2 phút mới đủ cả 5 giải, vì phải chờ giới hạn lượt gọi.
 - Gói miễn phí của football-data.org cho 10 lượt gọi mỗi phút và **tỉ số có độ trễ**, không phải tức thời.
-- Đổi giải: sửa `COMPETITION_CODE` trong `.env` rồi khởi động lại server.
+- Đổi giải: sửa `COMPETITION_CODES` trong `.env` rồi khởi động lại server.
 - V.League không có trong gói miễn phí này. Muốn dùng, viết một nguồn mới có cùng ba hàm như `services/footballDataProvider.js`.
 
 ## 🧪 Kiểm thử

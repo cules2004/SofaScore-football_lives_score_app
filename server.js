@@ -7,7 +7,8 @@ import db from './config/db.js'; // Nhập Database từ nhà mới vào
 import authRoutes from './routes/authRoutes.js';
 import { footballDataConfig } from './config/env.js';
 import { createFootballDataProvider } from './services/footballDataProvider.js';
-import { createSyncService } from './services/syncService.js';
+import { createRateLimiter } from './services/rateLimiter.js';
+import { createScheduler, createSyncService } from './services/syncService.js';
 const app = express();
 const httpServer = createServer(app);
 const io = new Server(httpServer, {
@@ -31,7 +32,15 @@ app.use('/api/auth', authRoutes); // Mọi request bắt đầu bằng /api/auth
 
 // Đồng bộ dữ liệu trận đấu thật từ football-data.org
 if (footballDataConfig.apiKey) {
-  createSyncService({ db, io, provider: createFootballDataProvider() }).start();
+  // Gói miễn phí cho 10 lượt gọi mỗi phút, chừa lại 1 lượt cho an toàn
+  const beforeRequest = createRateLimiter({ limit: 9, windowMs: 60_000 });
+  const leagues = footballDataConfig.competitions.map((competition) => ({
+    name: competition,
+    service: createSyncService({
+      db, io, provider: createFootballDataProvider({ ...footballDataConfig, competition, beforeRequest }),
+    }),
+  }));
+  createScheduler({ leagues }).start();
 } else {
   console.warn('⚠️ Chưa có FOOTBALL_DATA_API_KEY trong file .env nên không đồng bộ dữ liệu thật.');
 }

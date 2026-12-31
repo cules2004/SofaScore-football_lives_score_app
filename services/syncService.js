@@ -41,8 +41,6 @@ export const createSyncService = ({ db, provider, io, now = () => Date.now() }) 
   let teamsSyncedAt = -Infinity;
   let standingsSyncedAt = -Infinity;
   let firstRun = true; // Lần đầu sau khi bật server: không báo lại các bàn thắng cũ
-  let timer = null;
-  let stopped = false;
 
   const teamIds = async () => {
     const [rows] = await db.query('SELECT id, external_id FROM teams WHERE external_id IS NOT NULL');
@@ -151,22 +149,41 @@ export const createSyncService = ({ db, provider, io, now = () => Date.now() }) 
     return result;
   };
 
-  // Chờ lần này xong mới hẹn lần sau, nên không bao giờ có hai lần đồng bộ chồng nhau
-  const loop = async () => {
-    let delay = LIVE_INTERVAL;
-    try {
-      const { changed, active } = await runOnce();
-      if (changed > 0) console.log(`🔄 Đã cập nhật ${changed} trận từ nguồn dữ liệu.`);
-      if (!active) delay = IDLE_INTERVAL;
-    } catch (err) {
-      console.error('❌ Lỗi đồng bộ dữ liệu:', err.message);
-      delay = Math.max(LIVE_INTERVAL, err.retryAfterMs ?? 0);
+  return { runOnce };
+};
+
+// Chạy lần lượt từng giải khi đến hẹn. Mỗi giải có lịch riêng, và một giải lỗi không làm dừng giải khác.
+// leagues: [{ name, service }]
+export const createScheduler = ({ leagues, now = () => Date.now() }) => {
+  const nextAt = new Map(leagues.map((league) => [league, -Infinity]));
+  let timer = null;
+  let stopped = false;
+
+  const runDue = async () => {
+    for (const league of leagues) {
+      if (stopped) return;
+      if (nextAt.get(league) > now()) continue;
+      let delay = LIVE_INTERVAL;
+      try {
+        const { changed, active } = await league.service.runOnce();
+        if (changed > 0) console.log(`🔄 ${league.name}: đã cập nhật ${changed} trận.`);
+        if (!active) delay = IDLE_INTERVAL;
+      } catch (err) {
+        console.error(`❌ ${league.name}: lỗi đồng bộ dữ liệu:`, err.message);
+        delay = Math.max(LIVE_INTERVAL, err.retryAfterMs ?? 0);
+      }
+      nextAt.set(league, now() + delay);
     }
-    if (!stopped) timer = setTimeout(loop, delay);
+  };
+
+  // Chờ lượt này xong mới hẹn lượt sau, nên không bao giờ có hai lần đồng bộ chồng nhau
+  const loop = async () => {
+    await runDue();
+    if (!stopped) timer = setTimeout(loop, Math.max(0, Math.min(...nextAt.values()) - now()));
   };
 
   return {
-    runOnce,
+    runDue,
     start: loop,
     stop() { stopped = true; clearTimeout(timer); },
   };

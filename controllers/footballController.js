@@ -142,7 +142,7 @@ export const getTournaments = async (req, res) => {
     const [tournaments] = await db.execute(`
       SELECT id, name 
       FROM tournaments
-      ORDER BY synced_at DESC, id -- Giải đang đồng bộ đứng đầu
+      ORDER BY id
     `);
     
     res.json(tournaments);

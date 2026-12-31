@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mapMatch, mapTeam, createFootballDataProvider } from '../services/footballDataProvider.js';
-import { findScorers, hasChanged } from '../services/syncService.js';
+import { createRateLimiter } from '../services/rateLimiter.js';
+import { createScheduler, findScorers, hasChanged } from '../services/syncService.js';
 
 // Cấu trúc theo tài liệu https://docs.football-data.org/general/v4/match.html, giá trị là dữ liệu mẫu
 const apiMatch = (over = {}) => ({
@@ -60,4 +61,32 @@ test('hết lượt gọi (429): báo lại thời gian phải chờ', async (t)
     new Response('{"message":"limit"}', { status: 429, headers: { 'X-RequestCounter-Reset': '23' } }));
   const provider = createFootballDataProvider({ apiKey: 'k', baseUrl: 'http://x', competition: 'PL' });
   await assert.rejects(provider.fetchMatches(), (err) => err.retryAfterMs === 23_000);
+});
+
+test('giới hạn lượt gọi: lượt thứ 3 phải chờ hết cửa sổ 60 giây', async () => {
+  let clock = 0;
+  const waits = [];
+  const take = createRateLimiter({ limit: 2, windowMs: 60_000, now: () => clock,
+    sleep: async (ms) => { waits.push(ms); clock += ms; } });
+  await take();
+  clock = 10_000;
+  await Promise.all([take(), take(), take()]);
+  assert.deepEqual(waits, [50_000, 10_000]);
+});
+
+test('lịch chạy: mỗi giải theo nhịp riêng, giải lỗi không chặn giải khác', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  let clock = 0;
+  const runs = [];
+  const league = (name, runOnce) => ({ name, service: { runOnce: async () => { runs.push(name); return runOnce(); } } });
+  const scheduler = createScheduler({ now: () => clock, leagues: [
+    league('lỗi', () => { throw Object.assign(new Error('429'), { retryAfterMs: 90_000 }); }),
+    league('đang đá', () => ({ changed: 0, active: true })),
+    league('nghỉ', () => ({ changed: 0, active: false })),
+  ] });
+  const runAt = async (ms) => { clock = ms; runs.length = 0; await scheduler.runDue(); return [...runs]; };
+  assert.deepEqual(await runAt(0), ['lỗi', 'đang đá', 'nghỉ']);
+  assert.deepEqual(await runAt(60_000), ['đang đá']);
+  assert.deepEqual(await runAt(90_000), ['lỗi']);
+  assert.deepEqual(await runAt(600_000), ['lỗi', 'đang đá', 'nghỉ']);
 });

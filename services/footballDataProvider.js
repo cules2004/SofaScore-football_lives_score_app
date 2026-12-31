@@ -1,7 +1,6 @@
 // Nguồn football-data.org. File này là nơi DUY NHẤT biết định dạng dữ liệu của nguồn.
 // Muốn đổi sang nguồn khác (vd để lấy V.League), viết một file có cùng ba hàm
 // fetchTeams / fetchMatches / fetchStandings, trả về cùng cấu trúc.
-import { footballDataConfig } from '../config/env.js';
 
 const externalId = (id) => `fd:${id}`;
 
@@ -75,8 +74,10 @@ export const mapStandingRow = (row) => ({
   points: row.points,
 });
 
-export const createFootballDataProvider = ({ apiKey, baseUrl, competition } = footballDataConfig) => {
+// Mỗi giải một provider. beforeRequest dùng chung giữa các giải để không vượt giới hạn lượt gọi.
+export const createFootballDataProvider = ({ apiKey, baseUrl, competition, beforeRequest = async () => {} }) => {
   const get = async (resource) => {
+    await beforeRequest();
     const res = await fetch(`${baseUrl}/competitions/${encodeURIComponent(competition)}/${resource}`, {
       headers: { 'X-Auth-Token': apiKey },
       signal: AbortSignal.timeout(20_000),
