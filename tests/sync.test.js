@@ -90,3 +90,19 @@ test('lịch chạy: mỗi giải theo nhịp riêng, giải lỗi không chặn
   assert.deepEqual(await runAt(90_000), ['lỗi']);
   assert.deepEqual(await runAt(600_000), ['lỗi', 'đang đá', 'nghỉ']);
 });
+
+test('sau mỗi lượt đồng bộ thì báo có cần tính lại dự đoán không', async () => {
+  let clock = 0;
+  let affectsPredictions = true;
+  const rounds = [];
+  const scheduler = createScheduler({
+    now: () => clock,
+    leagues: [{ name: 'PL', service: { runOnce: async () => ({ changed: 1, active: true, affectsPredictions }) } }],
+    afterRound: async (round) => { rounds.push(round); },
+  });
+  await scheduler.runDue();
+  affectsPredictions = false; // vd chỉ đổi số phút của trận đang đá
+  clock = 60_000;
+  await scheduler.runDue();
+  assert.deepEqual(rounds, [{ stale: true }, { stale: false }]);
+});

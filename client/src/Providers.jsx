@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { io } from 'socket.io-client';
 import { api, API_URL } from './lib/api.js';
-import { MatchesContext, UserContext } from './lib/context.js';
+import { MatchesContext, PredictionsContext, UserContext } from './lib/context.js';
 import { mergeMatches } from './lib/football.js';
 
 const USER_KEY = 'user';
@@ -17,6 +17,7 @@ const readUser = () => {
 // Danh sách trận dùng chung cho mọi trang, tự cập nhật khi server báo có thay đổi
 function MatchesProvider({ children }) {
   const [state, setState] = useState({ matches: [], loading: true, error: null });
+  const [predictions, setPredictions] = useState({ byMatch: new Map(), loading: true, error: null });
 
   useEffect(() => {
     let active = true;
@@ -24,19 +25,25 @@ function MatchesProvider({ children }) {
       (matches) => active && setState({ matches, loading: false, error: null }),
       (error) => active && setState((s) => ({ ...s, loading: false, error })),
     );
+    const loadPredictions = () => api('/predictions').then(
+      (rows) => active && setPredictions({ byMatch: new Map(rows.map((p) => [p.match_id, p])), loading: false, error: null }),
+      (error) => active && setPredictions((s) => ({ ...s, loading: false, error })),
+    );
     load();
+    loadPredictions();
 
     const socket = io(API_URL);
     socket.on('update_matches', (updates) =>
       setState((s) => ({ ...s, matches: mergeMatches(s.matches, updates) })));
-    socket.io.on('reconnect', load); // Mất mạng thì có thể đã lỡ vài cập nhật
+    socket.on('update_predictions', loadPredictions);
+    socket.io.on('reconnect', () => { load(); loadPredictions(); }); // Mất mạng thì có thể đã lỡ vài cập nhật
     return () => {
       active = false;
       socket.disconnect();
     };
   }, []);
 
-  return <MatchesContext value={state}>{children}</MatchesContext>;
+  return <MatchesContext value={state}><PredictionsContext value={predictions}>{children}</PredictionsContext></MatchesContext>;
 }
 
 function UserProvider({ children }) {

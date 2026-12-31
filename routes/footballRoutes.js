@@ -1,5 +1,5 @@
 import express from 'express';
-import { getTeams, getTeamPlayers, getMatches, getTeamMatches , getStandings, searchTeams, getTournaments, getTeamById, startMatch, createMatch, updateMatch, deleteMatch, rejectSyncedMatch} from '../controllers/footballController.js';
+import { getTeams, getTeamPlayers, getMatches, getTeamMatches , getStandings, searchTeams, getTournaments, getTeamById, startMatch, createMatch, updateMatch, deleteMatch, rejectSyncedMatch, getPredictions, getBacktest} from '../controllers/footballController.js';
 import { verifyToken, isAdmin } from '../controllers/authController.js';
 
 
@@ -15,6 +15,8 @@ router.get('/tournaments', getTournaments);
 router.get('/teams/search', searchTeams);
 router.get('/teams/:id/players', getTeamPlayers);
 router.get('/matches', getMatches);
+router.get('/predictions', getPredictions);
+router.get('/backtest', getBacktest);
 router.get('/standings/:tournamentId', getStandings);
 router.get('/teams/:id', getTeamById); //
 router.get('/teams/:id/matches', getTeamMatches);

@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Card, Form, Logo, Notice, Placeholder } from '../components.jsx';
+import { Card, Form, Logo, Notice, ProbBar } from '../components.jsx';
 import { useApi } from '../lib/api.js';
-import { useMatches } from '../lib/context.js';
+import { useMatches, usePredictions } from '../lib/context.js';
 import { formOf, headToHead } from '../lib/football.js';
-import { countdown, formatDate, formatDay, statusLabel } from '../lib/format.js';
+import { countdown, formatDate, formatDay, formatNumber, formatPercent, formatTime, statusLabel } from '../lib/format.js';
+import { explain, grade, GRADE_LABELS, isLocked, outcomeOf, topPick } from '../lib/predictions.js';
 
 const useNow = () => {
   const [now, setNow] = useState(() => new Date());
@@ -19,9 +20,64 @@ const TeamHead = ({ id, name, logo }) => (
   <Link to={`/doi/${id}`} className="team-head"><Logo src={logo} large />{name}</Link>
 );
 
+const noPrediction = (match, locked) => {
+  if (!match.external_id) return 'Trận tự tạo không có dự đoán. Mô hình chỉ dự đoán các trận của 5 giải.';
+  if (locked) return 'Không có dự đoán nào được lưu trước giờ đá. Web không tạo bù dự đoán sau khi trận đã bắt đầu.';
+  return 'Chưa có dự đoán. Web dự đoán các trận trong 14 ngày tới.';
+};
+
+const timing = (prediction, match, verdict, locked) => {
+  const madeAt = `Dự đoán lúc ${formatTime(prediction.predicted_at)} ngày ${formatDate(prediction.predicted_at)}`;
+  if (verdict === 'late') return `${madeAt}, sau giờ đá thật của trận, nên không được tính vào trang chấm điểm.`;
+  if (verdict === 'void') return `${madeAt}. Trận không có kết quả trên sân nên không được chấm.`;
+  if (match.status === 'FINISHED') return `${madeAt}, trước giờ đá. Trận này đã được tính vào trang chấm điểm.`;
+  if (locked) return `${madeAt}, đã khóa, không sửa được nữa.`;
+  if (match.source_status === 'POSTPONED') return `${madeAt}. Trận đang hoãn, dự đoán sẽ được tính lại khi có lịch mới.`;
+  return `${madeAt}. Còn được tính lại khi có kết quả mới, và khóa lúc ${formatTime(match.kickoff_at)} khi trận bắt đầu.`;
+};
+
+const describe = ({ probs }, match) => {
+  const teams = [match.home_team_name, null, match.away_team_name];
+  const pick = topPick(probs);
+  const result = outcomeOf(match.home_score, match.away_score);
+  const leaned = `Mô hình nghiêng về ${teams[pick] ?? 'kết quả hòa'} (${formatPercent(probs[pick])})`;
+  const happened = teams[result] ? `${teams[result]} thắng` : 'hai đội hòa';
+  return `${leaned}, ${pick === result ? 'và' : 'nhưng'} ${happened}.`;
+};
+
+function Why({ prediction, home, away }) {
+  const { why, expectedGoals } = prediction;
+  const formula = (factors, goals) => `${factors.map((f) => formatNumber(f)).join(' × ')} ≈ ${formatNumber(goals)}`;
+  const rows = [
+    ['Bàn trung bình của giải, sân nhà và sân khách', why.home[0], why.away[0]],
+    ['Sức tấn công (trung bình = 1, cao là tốt)', why.home[1], why.away[1]],
+    ['Phòng ngự (trung bình = 1, thấp là tốt)', why.away[2], why.home[2]],
+    ['Số bàn dự kiến', ...expectedGoals],
+  ];
+  return (
+    <Card title="Vì sao đoán như vậy?">
+      <p>{explain(prediction, home, away)}</p>
+      <table>
+        <thead><tr><th>Yếu tố</th><th className="num">Đội nhà</th><th className="num">Đội khách</th></tr></thead>
+        <tbody>
+          {rows.map(([label, ...values]) => (
+            <tr key={label}><td>{label}</td>{values.map((v, i) => <td key={i} className="num">{formatNumber(v)}</td>)}</tr>
+          ))}
+        </tbody>
+      </table>
+      <div className="muted">
+        <p>Bàn dự kiến = bàn trung bình × sức tấn công × phòng ngự của đối thủ</p>
+        <p>{home}: {formula(why.home, expectedGoals[0])}</p>
+        <p>{away}: {formula(why.away, expectedGoals[1])}</p>
+      </div>
+    </Card>
+  );
+}
+
 export default function Match() {
   const { id } = useParams();
   const { matches, loading, error } = useMatches();
+  const predictions = usePredictions();
   const { data: tournaments = [] } = useApi('/tournaments');
   const now = useNow();
 
@@ -30,6 +86,10 @@ export default function Match() {
 
   const pending = match.status === 'PENDING';
   const finished = match.status === 'FINISHED';
+  const { home_team_name: home, away_team_name: away } = match;
+  const locked = isLocked(match, now);
+  const prediction = predictions.byMatch.get(match.id);
+  const verdict = prediction && grade(prediction, match);
   const label = statusLabel(match);
   const timed = pending && match.kickoff_at && !['POSTPONED', 'CANCELLED', 'SUSPENDED'].includes(match.source_status);
   const info = [
@@ -56,22 +116,41 @@ export default function Match() {
       </section>
       <div className="columns">
         <div>
-          <Card title={pending ? 'Dự đoán của mô hình' : 'Dự đoán đã khóa trước trận'}>
-            <Placeholder>Phần trăm đội nhà thắng, hòa, đội khách thắng{finished && ', và mô hình đoán đúng hay sai'}. Chờ phần dự đoán.</Placeholder>
+          <Card title={locked && prediction ? 'Dự đoán đã khóa trước trận' : 'Dự đoán của mô hình'}>
+            {!prediction ? <Notice>{predictions.loading ? 'Đang tải dự đoán…' : predictions.error?.message ?? noPrediction(match, locked)}</Notice> : (
+              <>
+                <div>
+                  <ProbBar probs={prediction.probs} large />
+                  <div className="line muted legend"><span>{home} thắng</span><span>Hòa</span><span>{away} thắng</span></div>
+                </div>
+                {(verdict === 'right' || verdict === 'wrong') && <p className="message"><b>{GRADE_LABELS[verdict]}.</b> {describe(prediction, match)}</p>}
+                <p className="muted">{timing(prediction, match, verdict, locked)}</p>
+                {finished && <Link to="/cham-diem" className="button">Xem trang chấm điểm</Link>}
+              </>
+            )}
           </Card>
-          <Card title="Vì sao đoán như vậy?">
-            <Placeholder>Bảng sức tấn công, phòng ngự, lợi thế sân nhà và số bàn dự kiến của hai đội. Chờ phần dự đoán.</Placeholder>
-          </Card>
-          {pending && (
+          {prediction && <Why prediction={prediction} home={home} away={away} />}
+          {prediction && !finished && (
             <Card title="Tỉ số dễ xảy ra nhất">
-              <Placeholder>Bốn tỉ số có khả năng cao nhất. Chờ phần dự đoán.</Placeholder>
+              <div className="scores">
+                {prediction.scores.map((s) => (
+                  <div key={`${s.home}-${s.away}`}><b>{s.home} - {s.away}</b><div className="muted">{formatPercent(s.p)}</div></div>
+                ))}
+              </div>
             </Card>
           )}
         </div>
         <aside>
-          {finished && (
-            <Card title="Điểm mô hình sau trận">
-              <Placeholder>Chỉ số tấn công, phòng ngự trước và sau trận. Chờ phần dự đoán.</Placeholder>
+          {prediction && (verdict === 'right' || verdict === 'wrong') && (
+            <Card title="Bàn dự kiến và bàn thật">
+              <table>
+                <thead><tr><th>Đội</th><th className="num">Dự kiến</th><th className="num">Thật</th></tr></thead>
+                <tbody>
+                  <tr><td>{home}</td><td className="num">{formatNumber(prediction.expectedGoals[0])}</td><td className="num">{match.home_score}</td></tr>
+                  <tr><td>{away}</td><td className="num">{formatNumber(prediction.expectedGoals[1])}</td><td className="num">{match.away_score}</td></tr>
+                </tbody>
+              </table>
+              <p className="muted">Đội ghi nhiều hơn dự kiến thì sức tấn công được chỉnh tăng, và phòng ngự của đối thủ bị chỉnh xấu đi.</p>
             </Card>
           )}
           <Card title={pending ? 'Phong độ 5 trận gần nhất' : 'Phong độ 5 trận trước đó'}>

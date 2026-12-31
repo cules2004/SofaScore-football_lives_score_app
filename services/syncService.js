@@ -138,6 +138,8 @@ export const createSyncService = ({ db, provider, io, now = () => Date.now() }) 
       }
     }
 
+    // Trận đang đá chưa làm dự đoán đổi, chỉ tỉ số cuối cùng hoặc lịch mới
+    const affectsPredictions = changed.some((m) => m.status !== 'LIVE');
     const justFinished = changed.some((m) => m.status === 'FINISHED');
     // Trận đang đá, hoặc giờ bóng lăn nằm trong khoảng 3 giờ trước đến 10 phút sau
     const active = known.some((m) => {
@@ -145,7 +147,7 @@ export const createSyncService = ({ db, provider, io, now = () => Date.now() }) 
       return m.status === 'LIVE' ||
         (['SCHEDULED', 'TIMED'].includes(m.sourceStatus) && untilKickoff < IDLE_INTERVAL && untilKickoff > -180 * MINUTE);
     });
-    return { changed: changed.length, justFinished, active };
+    return { changed: changed.length, justFinished, affectsPredictions, active };
   };
 
   const runOnce = async () => {
@@ -160,20 +162,22 @@ export const createSyncService = ({ db, provider, io, now = () => Date.now() }) 
 };
 
 // Chạy lần lượt từng giải khi đến hẹn. Mỗi giải có lịch riêng, và một giải lỗi không làm dừng giải khác.
-// leagues: [{ name, service }]
-export const createScheduler = ({ leagues, now = () => Date.now() }) => {
+// leagues: [{ name, service }]. afterRound chạy sau mỗi lượt, vd để lưu dự đoán mới.
+export const createScheduler = ({ leagues, afterRound = async () => {}, now = () => Date.now() }) => {
   const nextAt = new Map(leagues.map((league) => [league, -Infinity]));
   let timer = null;
   let stopped = false;
 
   const runDue = async () => {
+    let stale = false;
     for (const league of leagues) {
       if (stopped) return;
       if (nextAt.get(league) > now()) continue;
       let delay = LIVE_INTERVAL;
       try {
-        const { changed, active } = await league.service.runOnce();
+        const { changed, active, affectsPredictions } = await league.service.runOnce();
         if (changed > 0) console.log(`🔄 ${league.name}: đã cập nhật ${changed} trận.`);
+        if (affectsPredictions) stale = true;
         if (!active) delay = IDLE_INTERVAL;
       } catch (err) {
         console.error(`❌ ${league.name}: lỗi đồng bộ dữ liệu:`, err.message);
@@ -181,6 +185,7 @@ export const createScheduler = ({ leagues, now = () => Date.now() }) => {
       }
       nextAt.set(league, now() + delay);
     }
+    await afterRound({ stale });
   };
 
   // Chờ lượt này xong mới hẹn lượt sau, nên không bao giờ có hai lần đồng bộ chồng nhau
