@@ -1,12 +1,19 @@
 import { Link, useSearchParams } from 'react-router-dom';
-import { Card, Logo, Notice, Placeholder, Tabs } from '../components.jsx';
+import { Card, Logo, Notice, Placeholder, ProbBar, Tabs } from '../components.jsx';
 import { useApi } from '../lib/api.js';
 import { backtest } from '../lib/backtest.js';
-import { useMatches } from '../lib/context.js';
+import { useMatches, usePredictions } from '../lib/context.js';
 import { addDays, isSameDay, matchesOnDay, nearestMatchDay, parseDayKey, toDayKey } from '../lib/football.js';
-import { formatDay, statusLabel } from '../lib/format.js';
+import { formatDay, formatPercent, statusLabel } from '../lib/format.js';
+import { grade, GRADE_LABELS, isLocked, liveRows, summarise } from '../lib/predictions.js';
 
-function MatchRow({ match }) {
+const note = (prediction, match) => {
+  const verdict = grade(prediction, match);
+  if (verdict !== 'waiting') return GRADE_LABELS[verdict];
+  return `Thắng / hòa / thua · ${isLocked(match) ? 'đã khóa trước giờ đá' : 'sẽ khóa khi bóng lăn'}`;
+};
+
+function MatchRow({ match, prediction }) {
   const score = (n) => (match.status === 'PENDING' ? '–' : n);
   return (
     <Link to={`/tran/${match.id}`} className="match-row">
@@ -15,7 +22,12 @@ function MatchRow({ match }) {
         <span><Logo src={match.home_logo} /> {match.home_team_name} <b>{score(match.home_score)}</b></span>
         <span><Logo src={match.away_logo} /> {match.away_team_name} <b>{score(match.away_score)}</b></span>
       </span>
-      <span className="no-prediction">Chưa có dự đoán</span>
+      {prediction ? (
+        <span className="row-prediction">
+          <ProbBar probs={prediction.probs} digits={0} />
+          <span className="muted">{note(prediction, match)}</span>
+        </span>
+      ) : <span className="no-prediction">{isLocked(match) ? 'Không có dự đoán' : 'Chưa có dự đoán'}</span>}
     </Link>
   );
 }
@@ -24,6 +36,10 @@ export default function Home() {
   const [params, setParams] = useSearchParams();
   const { matches, loading, error } = useMatches();
   const { data: tournaments = [] } = useApi('/tournaments');
+
+  const { byMatch } = usePredictions();
+  const graded = liveRows(matches, byMatch, tournaments).filter((r) => r.result !== null);
+  const live = graded.length > 0 && summarise(graded);
 
   const today = new Date();
   const day = parseDayKey(params.get('ngay')) ?? addDays(today, 0);
@@ -73,7 +89,7 @@ export default function Home() {
                 <h2>{g.name}</h2>
                 {typeof g.id === 'number' && <Link to={`/bang-xep-hang?giai=${g.id}`}>Bảng xếp hạng</Link>}
               </div>
-              {g.matches.map((m) => <MatchRow key={m.id} match={m} />)}
+              {g.matches.map((m) => <MatchRow key={m.id} match={m} prediction={byMatch.get(m.id)} />)}
             </section>
           ))}
         </div>
@@ -81,6 +97,9 @@ export default function Home() {
           <Card title="Mô hình đang đúng bao nhiêu?">
             <div className="big">{backtest.model.toLocaleString('vi-VN', { minimumFractionDigits: 1 })}%</div>
             <p className="muted">Chạy thử lại trên {backtest.matches.toLocaleString('vi-VN')} trận mùa 2025/26</p>
+            <p>{live
+              ? `Dự đoán thật mùa này: đúng ${live.right}/${live.matches} trận (${formatPercent(live.accuracy)})`
+              : 'Dự đoán thật mùa này: chưa có trận nào kết thúc.'}</p>
             <Link to="/cham-diem" className="button">Xem chấm điểm</Link>
           </Card>
           <Card title="Ai sẽ vô địch?">

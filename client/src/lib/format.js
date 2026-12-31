@@ -4,6 +4,11 @@ const format = (options) => {
 };
 
 export const formatTime = format({ hour: '2-digit', minute: '2-digit' });
+export const formatPercent = (p, digits = 1) =>
+  `${(p * 100).toLocaleString('vi-VN', { minimumFractionDigits: digits, maximumFractionDigits: digits })}%`;
+export const formatNumber = (n, digits = 2) =>
+  n.toLocaleString('vi-VN', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+
 export const formatDay = format({ weekday: 'long', day: 'numeric', month: 'numeric' });
 export const formatDate = format({ day: '2-digit', month: '2-digit', year: 'numeric' });
 export const formatDayMonth = format({ day: 'numeric', month: 'numeric' });

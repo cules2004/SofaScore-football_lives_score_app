@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { formatPercent } from './lib/format.js';
 
 export const Card = ({ title, children, className = '' }) => (
   <section className={`card ${className}`}>
@@ -39,11 +40,19 @@ export const Form = ({ items }) => (items.length === 0 ? <span className="muted"
   </span>
 ));
 
+// Thanh chia ba: đội nhà thắng, hòa, đội khách thắng
+export const ProbBar = ({ probs, digits, large }) => (
+  <span className={large ? 'prob-bar large' : 'prob-bar'} role="img"
+    aria-label={`Đội nhà thắng ${formatPercent(probs[0], digits)}, hòa ${formatPercent(probs[1], digits)}, đội khách thắng ${formatPercent(probs[2], digits)}`}>
+    {probs.map((p, i) => <span key={i} style={{ flexGrow: p }}>{formatPercent(p, digits)}</span>)}
+  </span>
+);
+
 export const Bar = ({ label, percent }) => (
   <div className="bar">
     <span>{label}</span>
     <span className="track"><span style={{ width: `${percent}%` }} /></span>
-    <span className="num">{percent.toLocaleString('vi-VN', { minimumFractionDigits: 1 })}%</span>
+    <span className="num">{percent.toLocaleString('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%</span>
   </div>
 );
 

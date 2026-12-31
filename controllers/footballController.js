@@ -1,4 +1,5 @@
 import db from '../config/db.js'; // Gọi Database vào để làm việc
+import { listPredictions, readBacktest } from '../services/predictionService.js';
 // Bên trong file: controllers/footballController.js
 
 export const getTeams = async (req, res) => {
@@ -72,6 +73,29 @@ export const getTeamMatches = async (req, res) => {
     res.json(rows);
   } catch (err) {
     res.status(500).json({ error: 'Lỗi lấy lịch sử trận đấu' });
+  }
+};
+
+// API: Mọi dự đoán đã lưu. Đúng hay sai do client tính từ tỉ số trong /matches.
+export const getPredictions = async (req, res) => {
+  try {
+    res.json(await listPredictions(db));
+  } catch (err) {
+    console.error('❌ Lỗi lấy dự đoán:', err.message);
+    const error = err.code === 'ER_NO_SUCH_TABLE'
+      ? 'Database chưa có bảng dự đoán. Chạy npm run db:setup rồi khởi động lại server.'
+      : 'Lỗi lấy dự đoán!';
+    res.status(500).json({ error });
+  }
+};
+
+// API: Từng dự đoán khi chạy thử lại mùa 2025/26
+export const getBacktest = async (req, res) => {
+  try {
+    res.json(await readBacktest());
+  } catch (err) {
+    console.error('❌ Lỗi đọc kết quả chạy thử:', err);
+    res.status(500).json({ error: 'Lỗi đọc kết quả chạy thử!' });
   }
 };
 

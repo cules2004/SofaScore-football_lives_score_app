@@ -53,6 +53,21 @@ CREATE TABLE IF NOT EXISTS matches (
   FOREIGN KEY (away_team_id) REFERENCES teams(id) ON DELETE CASCADE
 ) CHARACTER SET utf8mb4;
 
+-- Dự đoán của mô hình, mỗi trận một dòng. Được tính lại cho đến giờ đá, sau đó giữ nguyên.
+-- Đúng hay sai không lưu ở đây mà tính từ tỉ số trong bảng matches, nên nguồn sửa tỉ số thì điểm tự đúng theo.
+CREATE TABLE IF NOT EXISTS predictions (
+  match_id INT PRIMARY KEY,
+  predicted_at DATETIME NOT NULL, -- Lúc tính ra dự đoán, theo UTC. Chỉ chấm điểm khi sớm hơn kickoff_at
+  locked BOOLEAN NOT NULL DEFAULT FALSE, -- Trận đã bắt đầu: không ghi đè nữa, kể cả khi bị dừng rồi xếp lại ngày
+  p_home DOUBLE NOT NULL,
+  p_draw DOUBLE NOT NULL,
+  p_away DOUBLE NOT NULL,
+  home_goals DOUBLE NOT NULL,     -- Số bàn dự kiến
+  away_goals DOUBLE NOT NULL,
+  detail TEXT NOT NULL,           -- JSON: scores (tỉ số dễ xảy ra), why (các số nhân ra bàn dự kiến)
+  FOREIGN KEY (match_id) REFERENCES matches(id) ON DELETE CASCADE
+) CHARACTER SET utf8mb4;
+
 CREATE TABLE IF NOT EXISTS standings (
   tournament_id INT NOT NULL,
   team_id INT NOT NULL,

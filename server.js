@@ -8,6 +8,7 @@ import authRoutes from './routes/authRoutes.js';
 import { footballDataConfig } from './config/env.js';
 import { createFootballDataProvider } from './services/footballDataProvider.js';
 import { createRateLimiter } from './services/rateLimiter.js';
+import { createPredictionJob } from './services/predictionService.js';
 import { createScheduler, createSyncService } from './services/syncService.js';
 const app = express();
 const httpServer = createServer(app);
@@ -40,7 +41,7 @@ if (footballDataConfig.apiKey) {
       db, io, provider: createFootballDataProvider({ ...footballDataConfig, competition, beforeRequest }),
     }),
   }));
-  createScheduler({ leagues }).start();
+  createScheduler({ leagues, afterRound: createPredictionJob({ db, io }) }).start();
 } else {
   console.warn('⚠️ Chưa có FOOTBALL_DATA_API_KEY trong file .env nên không đồng bộ dữ liệu thật.');
 }
