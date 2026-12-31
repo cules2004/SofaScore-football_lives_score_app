@@ -68,6 +68,23 @@ CREATE TABLE IF NOT EXISTS predictions (
   FOREIGN KEY (match_id) REFERENCES matches(id) ON DELETE CASCADE
 ) CHARACTER SET utf8mb4;
 
+-- Kết quả mô phỏng phần còn lại của mùa giải: tỉ lệ số lần chơi thử mà đội đạt được từng việc.
+-- round = 0 là mô phỏng từ bây giờ, được ghi đè khi có kết quả mới. round = 10 là tính từ thời điểm sau vòng 10.
+CREATE TABLE IF NOT EXISTS season_simulations (
+  tournament_id INT NOT NULL,
+  season INT NOT NULL,
+  round INT NOT NULL,
+  team_id INT NOT NULL,
+  p_title DOUBLE NOT NULL,
+  p_top4 DOUBLE NOT NULL,
+  p_playoff DOUBLE NOT NULL,      -- Phải đá play-off trụ hạng, chỉ có ở giải 18 đội
+  p_relegation DOUBLE NOT NULL,   -- Xuống hạng thẳng
+  simulated_at DATETIME NOT NULL, -- Theo UTC
+  PRIMARY KEY (tournament_id, season, round, team_id),
+  FOREIGN KEY (tournament_id) REFERENCES tournaments(id) ON DELETE CASCADE,
+  FOREIGN KEY (team_id) REFERENCES teams(id) ON DELETE CASCADE
+) CHARACTER SET utf8mb4;
+
 CREATE TABLE IF NOT EXISTS standings (
   tournament_id INT NOT NULL,
   team_id INT NOT NULL,

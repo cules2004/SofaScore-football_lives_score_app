@@ -1,5 +1,6 @@
 import db from '../config/db.js'; // Gọi Database vào để làm việc
 import { listPredictions, readBacktest } from '../services/predictionService.js';
+import { readSimulations } from '../services/simulationService.js';
 // Bên trong file: controllers/footballController.js
 
 export const getTeams = async (req, res) => {
@@ -85,6 +86,19 @@ export const getPredictions = async (req, res) => {
     const error = err.code === 'ER_NO_SUCH_TABLE'
       ? 'Database chưa có bảng dự đoán. Chạy npm run db:setup rồi khởi động lại server.'
       : 'Lỗi lấy dự đoán!';
+    res.status(500).json({ error });
+  }
+};
+
+// API: Kết quả mô phỏng mùa giải của một giải, lúc này và sau từng vòng đã đá
+export const getSimulations = async (req, res) => {
+  try {
+    res.json(await readSimulations(db, req.params.tournamentId));
+  } catch (err) {
+    console.error('❌ Lỗi lấy mô phỏng:', err.message);
+    const error = err.code === 'ER_NO_SUCH_TABLE'
+      ? 'Database chưa có bảng mô phỏng. Chạy npm run db:setup rồi khởi động lại server.'
+      : 'Lỗi lấy mô phỏng!';
     res.status(500).json({ error });
   }
 };
