@@ -78,10 +78,10 @@ export default function Team() {
         <details className="card">
           <summary>Danh sách cầu thủ ({players.length})</summary>
           <table>
-            <thead><tr><th>Tên</th><th>Vị trí</th><th className="num">Số áo</th></tr></thead>
+            <thead><tr><th>Tên</th><th>Vị trí</th><th>Quốc tịch</th></tr></thead>
             <tbody>
               {players.map((p) => (
-                <tr key={p.id}><td>{p.name}</td><td>{POSITIONS[p.position] ?? '–'}</td><td className="num">{p.jersey_number ?? '–'}</td></tr>
+                <tr key={p.id}><td>{p.name}</td><td>{POSITIONS[p.position] ?? '–'}</td><td>{p.nationality ?? '–'}</td></tr>
               ))}
             </tbody>
           </table>
