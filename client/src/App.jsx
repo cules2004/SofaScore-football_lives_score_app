@@ -16,6 +16,19 @@ import { GoogleOAuthProvider, GoogleLogin } from '@react-oauth/google';
 import { BrowserRouter, Routes, Route, useNavigate } from 'react-router-dom';
 import AdminMatches from './components/AdminMatches.jsx';
 
+const MATCHES_PER_SECTION = 10; // Cả mùa có 380 trận, chỉ hiện các trận gần nhất
+
+const formatKickoff = (utcDate) => utcDate
+  ? new Date(utcDate).toLocaleString('vi-VN', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+  : '';
+
+const liveLabel = (match) => {
+  if (match.source_status === 'PAUSED') return 'NGHỈ GIỮA HIỆP';
+  return match.live_minute == null ? 'LIVE' : `${match.live_minute}'`;
+};
+
+const pendingLabel = (match) => ({ POSTPONED: 'HOÃN', CANCELLED: 'HUỶ', SUSPENDED: 'TẠM DỪNG' }[match.source_status] ?? 'SẮP ĐÁ');
+
 function App() {
   const [teams, setTeams] = useState([]);
   const [visibleTeamsCount, setVisibleTeamsCount] = useState(12);
@@ -144,6 +157,10 @@ function App() {
   // KHU VỰC CHUẨN BỊ DỮ LIỆU TRƯỚC KHI VẼ GIAO DIỆN
   // ==========================================
   const liveMatches = matches.filter(match => match.status === 'LIVE');
+  // API trả trận mới nhất trước, nên trận sắp đá phải đảo lại để trận gần nhất lên đầu
+  const upcomingMatches = matches
+    .filter(match => match.status === 'PENDING' && new Date(match.kickoff_at) > new Date())
+    .reverse();
   const finishedMatches = matches.filter(match => match.status === 'FINISHED');
 
   return (
@@ -172,7 +189,7 @@ function App() {
             {liveEvent && (
               <Alert 
                 icon={<IconBellRinging size={24} />} 
-                title={<Text fw={900} size="xl">VÀOOOOO! Phút {liveEvent.minute}'</Text>} 
+                title={<Text fw={900} size="xl">VÀOOOOO!{liveEvent.minute != null && ` Phút ${liveEvent.minute}'`}</Text>} 
                 color="red" variant="filled" mb="xl" radius="md"
               >
                 <Text size="lg">⚽ Đội **{liveEvent.team}** vừa ghi bàn!</Text>
@@ -198,7 +215,7 @@ function App() {
                         <Text fw={600} ta="center">{match.home_team_name}</Text>
                       </Stack>
                       <Stack align="center" gap={0} style={{ width: '30%' }}>
-                        <Badge color="red" variant="filled" className="pulse-animation">{match.live_minute}'</Badge>
+                        <Badge color="red" variant="filled" className="pulse-animation">{liveLabel(match)}</Badge>
                         <Text fw={900} size="h1" my="sm">{match.home_score} - {match.away_score}</Text>
                       </Stack>
                       <Stack align="center" gap="xs" style={{ width: '30%' }}>
@@ -211,6 +228,35 @@ function App() {
               </SimpleGrid>
             )}
 
+            {/* DANH SÁCH SẮP DIỄN RA */}
+            {upcomingMatches.length > 0 && (
+              <>
+                <Title order={2} mb="md" mt="xl" c="blue">
+                  📅 Sắp diễn ra ({upcomingMatches.length})
+                </Title>
+                <SimpleGrid cols={{ base: 1, md: 2 }} spacing="lg" mb="xl">
+                  {upcomingMatches.slice(0, MATCHES_PER_SECTION).map(match => (
+                    <Card key={match.id} shadow="sm" radius="md" withBorder>
+                      <Group justify="space-between" align="center">
+                        <Stack align="center" gap="xs" style={{ width: '30%' }}>
+                          <Image src={match.home_logo} fallbackSrc="https://placehold.co/100?text=Logo" h={60} w={60} fit="contain" referrerPolicy="no-referrer" />
+                          <Text fw={500} ta="center">{match.home_team_name}</Text>
+                        </Stack>
+                        <Stack align="center" gap="xs" style={{ width: '30%' }}>
+                          <Badge color="blue" variant="light">{pendingLabel(match)}</Badge>
+                          <Text fw={700} ta="center">{formatKickoff(match.kickoff_at)}</Text>
+                        </Stack>
+                        <Stack align="center" gap="xs" style={{ width: '30%' }}>
+                          <Image src={match.away_logo} fallbackSrc="https://placehold.co/100?text=Logo" h={60} w={60} fit="contain" referrerPolicy="no-referrer" />
+                          <Text fw={500} ta="center">{match.away_team_name}</Text>
+                        </Stack>
+                      </Group>
+                    </Card>
+                  ))}
+                </SimpleGrid>
+              </>
+            )}
+
             {/* DANH SÁCH ĐÃ KẾT THÚC */}
             {finishedMatches.length > 0 && (
               <>
@@ -218,7 +264,7 @@ function App() {
                   ✅ Đã kết thúc ({finishedMatches.length})
                 </Title>
                 <SimpleGrid cols={{ base: 1, md: 2 }} spacing="lg" mb="xl">
-                  {finishedMatches.map(match => (
+                  {finishedMatches.slice(0, MATCHES_PER_SECTION).map(match => (
                     <Card key={match.id} shadow="sm" radius="md" withBorder style={{ opacity: 0.85, background: '#fafafa' }}>
                       <Group justify="space-between" align="center">
                         <Stack align="center" gap="xs" style={{ width: '30%' }}>
@@ -228,6 +274,7 @@ function App() {
                         <Stack align="center" gap={0} style={{ width: '30%' }}>
                           <Badge color="gray" variant="light">HẾT GIỜ</Badge>
                           <Text fw={800} size="h2" my="xs" c="dimmed">{match.home_score} - {match.away_score}</Text>
+                          <Text size="xs" c="dimmed">{formatKickoff(match.kickoff_at)}</Text>
                         </Stack>
                         <Stack align="center" gap="xs" style={{ width: '30%' }}>
                           <Image src={match.away_logo} fallbackSrc="https://placehold.co/100?text=Logo" h={60} w={60} fit="contain" referrerPolicy="no-referrer" />
@@ -286,7 +333,7 @@ function App() {
             </Group>
             
             {/* BẢNG XẾP HẠNG */}
-            <Standings tournamentId={17} />
+            <Standings />
             
             {/* MODAL CẦU THỦ */}
             <Modal opened={opened} onClose={close} title={<Text fw={700} size="lg">Đội hình: {selectedTeam?.name}</Text>} size="lg">

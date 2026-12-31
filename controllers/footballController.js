@@ -42,7 +42,7 @@ export const getMatches = async (req, res) => {
       FROM matches m
       JOIN teams t1 ON m.home_team_id = t1.id
       JOIN teams t2 ON m.away_team_id = t2.id
-      ORDER BY m.id DESC -- Xếp trận mới tạo lên trên cùng
+      ORDER BY m.kickoff_at IS NULL DESC, m.kickoff_at DESC, m.id DESC -- Trận admin tự tạo lên đầu, rồi đến trận mới nhất
     `);
     
     res.json(rows);
@@ -66,7 +66,7 @@ export const getTeamMatches = async (req, res) => {
       JOIN teams t2 ON m.away_team_id = t2.id
       WHERE (m.home_team_id = ? OR m.away_team_id = ?) 
       AND m.status = 'FINISHED'
-      ORDER BY m.id DESC
+      ORDER BY m.kickoff_at DESC, m.id DESC
     `, [id, id]);
 
     res.json(rows);
@@ -142,6 +142,7 @@ export const getTournaments = async (req, res) => {
     const [tournaments] = await db.execute(`
       SELECT id, name 
       FROM tournaments
+      ORDER BY synced_at DESC, id -- Giải đang đồng bộ đứng đầu
     `);
     
     res.json(tournaments);
@@ -176,6 +177,20 @@ export const getTeamById = async (req, res) => {
   }
 };
 
+
+// Middleware: trận lấy từ nguồn dữ liệu thật thì admin không sửa tay được
+export const rejectSyncedMatch = async (req, res, next) => {
+  try {
+    const [rows] = await db.execute('SELECT external_id FROM matches WHERE id = ?', [req.params.id]);
+    if (rows[0]?.external_id) {
+      return res.status(409).json({ error: 'Trận này được đồng bộ tự động từ nguồn dữ liệu, không sửa tay được.' });
+    }
+    next();
+  } catch (err) {
+    console.error('Lỗi kiểm tra trận đấu:', err);
+    res.status(500).json({ error: 'Lỗi hệ thống khi kiểm tra trận đấu' });
+  }
+};
 
 export const startMatch = async (req, res) => {
   const { id } = req.params;

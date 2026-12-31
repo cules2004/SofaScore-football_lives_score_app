@@ -179,7 +179,9 @@ const TeamDetail = () => {
                         </Group>
                       </Group>
                       
-                      <div style={{ width: 85 }}></div>
+                      <Text size="sm" c="dimmed" ta="right" style={{ width: 85 }}>
+                        {m.kickoff_at && new Date(m.kickoff_at).toLocaleDateString('vi-VN')}
+                      </Text>
                     </Group>
                   </Paper>
                 );
